@@ -45,6 +45,14 @@ jobs:
       - run: npm run build
     #   - run: npm test --if-present
     #   - run: npm run test:e2e --if-present
+      - name: Create Kafka topics
+        run: |
+            kafka="docker exec ${{ job.services.kafka.id }} /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092"
+            timeout 90 bash -c "until $kafka --list >/dev/null 2>&1; do sleep 2; done"
+            for topic in order.updated; do
+                $kafka --create --if-not-exists --topic "$topic" --partitions 1 --replication-factor 1
+            done
+            $kafka --list
       - name: Start the app and call /health
         run: |
           npm run start:prod > app.log 2>&1 &
