@@ -1,0 +1,80 @@
+name: CI
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: orders
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+      kafka:
+        image: apache/kafka:3.9.0
+        ports: ["9092:9092"]
+    env:
+      # Throwaway CI values. Match the names your app reads.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/orders
+      REDIS_URL: redis://localhost:6379
+      KAFKA_BROKERS: localhost:9092
+      PORT: 3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - name: Lint
+        run: npx eslint "{src,test}/**/*.ts"
+      - run: npm run build
+    #   - run: npm test --if-present
+    #   - run: npm run test:e2e --if-present
+      - name: Start the app and call /health
+        run: |
+          npm run start:prod > app.log 2>&1 &
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 \
+            --retry-all-errors http://localhost:3000/health || { cat app.log; exit 1; }
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Vulnerable dependencies
+        run: npm audit --audit-level=high
+      - name: Leaked secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v4

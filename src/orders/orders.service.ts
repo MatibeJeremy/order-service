@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { KafkaProducerService } from '../kafka/kafka-producer.service.js';
 import { log } from '../logger.js';
 import { MetricsService } from '../metrics/metrics.service.js';
