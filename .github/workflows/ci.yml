@@ -49,7 +49,7 @@ jobs:
         run: |
             kafka="docker exec ${{ job.services.kafka.id }} /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092"
             timeout 90 bash -c "until $kafka --list >/dev/null 2>&1; do sleep 2; done"
-            for topic in order.updated; do
+            for topic in order.created order.updated; do
                 $kafka --create --if-not-exists --topic "$topic" --partitions 1 --replication-factor 1
             done
             $kafka --list
