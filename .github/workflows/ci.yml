@@ -57,7 +57,7 @@ jobs:
         run: |
           npm run start:prod > app.log 2>&1 &
           curl --fail --silent --show-error --retry 30 --retry-delay 2 \
-            --retry-all-errors http://localhost:3001/health || { cat app.log; exit 1; }
+            --retry-all-errors http://localhost:3000/health || { cat app.log; exit 1; }
 
   security:
     runs-on: ubuntu-latest
